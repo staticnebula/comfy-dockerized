@@ -25,6 +25,9 @@ services:
     tmpfs:
       # exec is needed for triton/torch JIT kernels
       - /tmp:rw,exec,nosuid,nodev,size=8g
+      # Legacy custom nodes (e.g. Custom-Scripts) create or copy files here on import;
+      # modern ComfyUI serves node JS itself, so this only needs to be writable, not persistent
+      - /opt/comfyui/web/extensions:rw,noexec,nosuid,nodev,size=64m,uid=${UID:-1000},gid=${GID:-1000}
     cap_drop:
       - ALL
     security_opt:
