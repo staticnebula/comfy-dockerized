@@ -31,17 +31,19 @@ Set `MODELS_DIR`, `OUTPUT_DIR` or `CUSTOM_NODES_DIR` in `.env` to use folders yo
 
 ## Custom nodes
 
-Clone a node into `./custom_nodes` on the host. If it has dependencies, install them from inside the container, then restart:
+Clone a node into `./custom_nodes` on the host. If it has dependencies, turn on internet access, install them from inside the container, then turn it off and restart:
 
 ```sh
 git clone https://github.com/<author>/<node> custom_nodes/<node>
+./internet on
 docker compose exec comfyui pip install --user -r /data/custom_nodes/<node>/requirements.txt
+./internet off
 docker compose restart
 ```
 
 The image's own site-packages are read-only, so packages go to `./python-packages` and stay there across rebuilds. Delete that folder to reset them.
 
-**Custom nodes run arbitrary Python code.** The container limits what that code can reach, but it still has network access and can read and write every mounted directory, models and outputs included. Only install nodes you trust.
+**Custom nodes run arbitrary Python code.** The container limits what that code can reach, and while internet access is on it can reach the network. It can also read and write every mounted directory, models and outputs included. Only install nodes you trust.
 
 ## Isolation
 
@@ -50,9 +52,22 @@ The image's own site-packages are read-only, so packages go to `./python-package
 - Writes are limited to the mounted directories and a tmpfs at `/tmp`
 - All Linux capabilities are dropped and `no-new-privileges` is set
 - The port is bound to `127.0.0.1` only
+- No internet access by default (see below)
 - ComfyUI is pinned to a release tag (`COMFYUI_VERSION` in the `Dockerfile`)
 
-To also block internet access, put the service on an `internal: true` network behind a reverse proxy. Without network access, model downloads and pip installs won't work from inside the container.
+## Internet access
+
+ComfyUI runs on an `internal: true` network with no route out, so it can't reach the internet or your LAN. A small `proxy` container forwards the UI port to it.
+
+Turn access on or off while the container runs, with no restart:
+
+```sh
+./internet on      # attach the comfyui-egress network
+./internet off     # detach it
+./internet         # show the current state
+```
+
+Access turns off again whenever the container is recreated, e.g. by `docker compose up` after a config change. While it's off, pip installs, ComfyUI-Manager and nodes that download models on first use won't work.
 
 ## Updating
 

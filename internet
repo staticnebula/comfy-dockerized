@@ -1,0 +1,25 @@
+#!/bin/sh
+# Toggle internet access for the comfyui container without restarting it.
+# Access is off whenever the container is (re)created.
+set -eu
+container=comfyui
+network=comfyui-egress
+
+attached() {
+    docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$container" |
+        tr ' ' '\n' | grep -qx "$network"
+}
+
+case "${1:-status}" in
+    on)
+        attached || docker network connect "$network" "$container"
+        echo "internet: on" ;;
+    off)
+        ! attached || docker network disconnect "$network" "$container"
+        echo "internet: off" ;;
+    status)
+        if attached; then echo "internet: on"; else echo "internet: off"; fi ;;
+    *)
+        echo "usage: $0 [on|off|status]" >&2
+        exit 2 ;;
+esac
